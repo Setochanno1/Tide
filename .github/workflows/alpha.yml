@@ -1,0 +1,39 @@
+name: First public alpha
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/alpha.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Setochanno1/Tide' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ec29d9abf72085ffe35f03999700cae159f9b25c
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: QT_QPA_PLATFORM=offscreen python -m unittest -v
+      - run: python rgb_linux_check.py
+  prerelease:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the verified alpha once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Setochanno1/Tide
+        run: |
+          if gh release view v0.34-alpha.1 >/dev/null 2>&1; then exit 0; fi
+          gh api 'repos/Setochanno1/Tide/contents/RELEASE.md?ref=ec29d9abf72085ffe35f03999700cae159f9b25c' --jq .content | base64 --decode > notes.md
+          gh release create v0.34-alpha.1 --target ec29d9abf72085ffe35f03999700cae159f9b25c --prerelease --title "Tide 0.34-alpha.1 · First public alpha" --notes-file notes.md
